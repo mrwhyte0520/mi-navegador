@@ -38,6 +38,13 @@ const RUTAS = {
   llave: '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
   copiar: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   papelera: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  paleta: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+  ajustes: '<path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/>',
+  rayo: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  teclado: '<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
+  lapiz: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
+  imagen: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
 };
 const icono = (n, t = 18) =>
   `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${RUTAS[n] || ""}</svg>`;
@@ -429,6 +436,7 @@ function abrirPanel(nombre) {
   panel = nombre;
   $("#cajon").hidden = false;
   $("#cajon-titulo").textContent = TITULOS[nombre];
+  $("#cajon-icono").innerHTML = icono({ descargas: "descarga", vpn: "vpn", escudo: "escudoOk", ajustes: "ajustes", contrasenas: "llave" }[nombre], 16);
   if (nombre === "vpn" && vpnE.estado === "apagada" && !ipReal) {
     api.hacer("vpn-ip").then((r) => { ipReal = r; if (panel === "vpn") pintarPanel(); });
   }
@@ -604,105 +612,114 @@ async function pintarAjustes(c) {
   if (panel !== "ajustes") return;
   const opcionesDormir = [[0, "Nunca"], [5, "5 minutos"], [15, "15 minutos"], [30, "30 minutos"], [60, "1 hora"]]
     .map(([v, t]) => `<option value="${v}" ${Number(ajustes.dormirMin) === v ? "selected" : ""}>${t}</option>`).join("");
+  const seccion = (ic, t) => `<div class="titulo-seccion">${icono(ic, 14)}<span>${t}</span></div>`;
+  const interruptor = (clave, on) => `<label class="interruptor"><input type="checkbox" data-ajuste="${clave}" ${on ? "checked" : ""}><span></span></label>`;
+  const fila = (titulo, desc, control) =>
+    `<div class="fila"><div class="fila-texto"><b>${titulo}</b>${desc ? `<span class="texto-suave">${desc}</span>` : ""}</div>${control}</div>`;
+  const teclas = (s) => s.split(" · ").map((c) => c.split(" ").map((k) => `<kbd>${k}</kbd>`).join("")).join('<span class="o">o</span>');
+  const atajos = [
+    ["Nueva pestaña", "Ctrl T"], ["Pestaña privada", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "Ctrl Mayús T"],
+    ["Ir a la pestaña 1…9", "Ctrl 1…9"], ["Barra de direcciones", "Ctrl L"], ["Buscar en la página", "Ctrl F"],
+    ["Pantalla dividida", "Ctrl Mayús S"], ["Modo lectura", "F9"], ["Acercar · alejar", "Ctrl + · Ctrl −"],
+    ["Zoom normal", "Ctrl 0"], ["Descargas", "Ctrl J"], ["Pantalla completa", "F11"],
+  ];
+  const fondoTipo = CFG.fondo?.tipo || "pintura";
   c.innerHTML = `
-    <div class="titulo-seccion">Aspecto</div>
-    <div class="segmentos">
-      ${[["claro", "Claro"], ["oscuro", "Oscuro"], ["sistema", "Como Windows"]].map(([v, t]) =>
-        `<button data-tema="${v}" class="${(CFG.temaElegido || "claro") === v ? "elegido" : ""}">${t}</button>`).join("")}
-    </div>
-
-    <div class="titulo-seccion">Fondo de la barra</div>
-    <div class="segmentos">
-      ${[["pintura", "Pintura"], ["imagen", "Imagen"], ["liso", "Liso"]].map(([v, t]) =>
-        `<button data-fondo="${v}" class="${(CFG.fondo?.tipo || "pintura") === v ? "elegido" : ""}">${t}</button>`).join("")}
-    </div>
-    <button class="boton ancho" data-accion="fondo-elegir" style="margin-top:8px">Elegir imagen…</button>
-    <p class="texto-suave" style="margin:6px 4px 0">Pon un fondo tuyo (anime, foto…). También sale en la pestaña nueva.</p>
-
-    <div class="titulo-seccion">Barra de direcciones</div>
-    <div class="tarjeta-panel fila-ajuste">
-      <div><b>Sugerencias de búsqueda</b><span class="texto-suave">Mientras escribes, tu buscador propone búsquedas (recibe lo que tecleas). Nunca en pestañas privadas.</span></div>
-      <label class="interruptor"><input type="checkbox" data-ajuste="sugerenciasRed" ${ajustes.sugerenciasRed ?? true ? "checked" : ""}><span></span></label>
-    </div>
-
-    <div class="titulo-seccion">Inicio</div>
-    <div class="tarjeta-panel fila-ajuste">
-      <div><b>Reabrir mis pestañas</b><span class="texto-suave">Al abrir el navegador, vuelven las pestañas de la última vez.</span></div>
-      <label class="interruptor"><input type="checkbox" data-ajuste="restaurar" ${ajustes.restaurar ? "checked" : ""}><span></span></label>
-    </div>
-
-    <div class="titulo-seccion">Rendimiento</div>
-    <div class="tarjeta-panel fila-ajuste">
-      <div><b>Dormir pestañas sin usar</b><span class="texto-suave">Libera memoria. Al volver a ellas se recargan donde estabas.</span></div>
-      <select data-ajuste="dormirMin">${opcionesDormir}</select>
-    </div>
-    <div class="tarjeta-panel fila-ajuste">
-      <div><b>${rend.memoriaMB} MB en uso</b><span class="texto-suave">${rend.despiertas} ${rend.despiertas === 1 ? "pestaña activa" : "pestañas activas"} · ${rend.dormidas} ${rend.dormidas === 1 ? "dormida" : "dormidas"}</span></div>
-      <button class="boton" data-accion="dormir-fondo" ${rend.despiertas > 1 ? "" : "disabled"}>Dormir ya</button>
-    </div>
-    <p class="texto-suave" style="margin:0 4px">En segundo plano: las pestañas ocultas se frenan solas, tras 5 minutos minimizado se duermen, y si al PC le falta memoria se duermen las más antiguas.</p>
-
-    <div class="titulo-seccion">Privacidad</div>
-    <div class="tarjeta-panel">
-      <b>Permisos de sitios</b>
-      ${guardados.length ? guardados.map((g) => `
-        <div class="fila-lista">
-          <span class="sitio" title="${esc(g.origen)}">${esc(dominio(g.origen) || g.origen)}</span>
-          <span class="etiqueta ${g.permitido ? "si" : "no"}">${esc(g.nombre)}: ${g.permitido ? "sí" : "no"}</span>
-          <button class="ib peq" data-olvidar="${esc(g.origen)}" data-clave="${esc(g.clave)}" title="Olvidar">${icono("cerrar", 14)}</button>
-        </div>`).join("") : `<div class="texto-suave" style="margin-top:6px">Ningún sitio tiene permisos guardados.</div>`}
-    </div>
-    <button class="boton peligro ancho ${confirmarBorrado ? "confirmar" : ""}" data-accion="borrar-datos">
-      ${icono("papelera", 15)} ${confirmarBorrado ? "Pulsa otra vez para confirmar" : "Borrar cookies y caché"}
-    </button>
-    <p class="texto-suave" style="margin:6px 4px 0">Cerrará tus sesiones en las webs. Favoritos y ajustes se mantienen.</p>
-
-    <div class="tarjeta-panel" style="margin-top:12px">
-      <div class="fila-ajuste">
-        <div><b>Borrar datos al cerrar</b><span class="texto-suave">Cookies, caché y datos de las webs se borran cada vez que cierras el navegador.</span></div>
-        <label class="interruptor"><input type="checkbox" data-ajuste="borrarAlCerrar" ${ajustes.borrarAlCerrar ? "checked" : ""}><span></span></label>
+    ${seccion("paleta", "Aspecto")}
+    <div class="grupo">
+      <div class="fila columna">
+        <span class="etiqueta-fila">Tema</span>
+        <div class="segmentos">
+          ${[["claro", "Claro"], ["oscuro", "Oscuro"], ["sistema", "Sistema"]].map(([v, t]) =>
+            `<button data-tema="${v}" class="${(CFG.temaElegido || "claro") === v ? "elegido" : ""}">${t}</button>`).join("")}
+        </div>
       </div>
+      <div class="fila columna">
+        <span class="etiqueta-fila">Fondo de la barra</span>
+        <div class="muestras">
+          ${[["pintura", "Pintura"], ["imagen", "Imagen"], ["liso", "Liso"]].map(([v, t]) =>
+            `<button data-fondo="${v}" class="muestra ${fondoTipo === v ? "elegido" : ""}"><i class="m-${v}">${v === "imagen" && !CFG.fondo?.url ? icono("imagen", 18) : ""}</i><span>${t}</span></button>`).join("")}
+        </div>
+        <button class="boton ancho" data-accion="fondo-elegir">${icono("imagen", 15)} Elegir imagen…</button>
+        <span class="texto-suave">Una foto o un fondo anime tuyo. También sale en la pestaña nueva.</span>
+      </div>
+    </div>
+
+    ${seccion("ajustes", "General")}
+    <div class="grupo">
+      ${fila("Sugerencias de búsqueda", "Tu buscador propone búsquedas mientras escribes (recibe lo que tecleas). Nunca en pestañas privadas.", interruptor("sugerenciasRed", ajustes.sugerenciasRed ?? true))}
+      ${fila("Reabrir mis pestañas", "Al abrir el navegador vuelven las de la última vez.", interruptor("restaurar", ajustes.restaurar))}
+    </div>
+
+    ${seccion("rayo", "Rendimiento")}
+    <div class="grupo">
+      <div class="fila">
+        <div class="fila-texto"><span class="cifra">${rend.memoriaMB}<small> MB en uso</small></span>
+          <span class="texto-suave">${rend.despiertas} ${rend.despiertas === 1 ? "pestaña activa" : "pestañas activas"} · ${rend.dormidas} ${rend.dormidas === 1 ? "dormida" : "dormidas"}</span></div>
+        <button class="boton" data-accion="dormir-fondo" ${rend.despiertas > 1 ? "" : "disabled"}>Dormir ya</button>
+      </div>
+      ${fila("Dormir pestañas sin usar", "Liberan memoria y se recargan donde estabas al volver.", `<select data-ajuste="dormirMin">${opcionesDormir}</select>`)}
+    </div>
+    <p class="nota">En segundo plano las pestañas ocultas se frenan solas; minimizado 5 minutos se duermen, y si al PC le falta memoria se duermen las más antiguas.</p>
+
+    ${seccion("candado", "Privacidad")}
+    <div class="grupo">
+      <div class="fila columna">
+        <b>Permisos de sitios</b>
+        ${guardados.length ? guardados.map((g) => `
+          <div class="fila-lista">
+            <span class="sitio" title="${esc(g.origen)}">${esc(dominio(g.origen) || g.origen)}</span>
+            <span class="etiqueta ${g.permitido ? "si" : "no"}">${esc(g.nombre)}: ${g.permitido ? "sí" : "no"}</span>
+            <button class="ib peq" data-olvidar="${esc(g.origen)}" data-clave="${esc(g.clave)}" title="Olvidar">${icono("cerrar", 14)}</button>
+          </div>`).join("") : `<span class="texto-suave">Ningún sitio tiene permisos guardados.</span>`}
+      </div>
+      ${fila("Borrar datos al cerrar", "Cookies, caché y datos de las webs se borran cada vez que cierras el navegador.", interruptor("borrarAlCerrar", ajustes.borrarAlCerrar))}
       ${ajustes.borrarAlCerrar ? `
-        <div class="texto-suave" style="margin:12px 0 4px">Mantener la sesión iniciada en:</div>
+      <div class="fila columna">
+        <span class="etiqueta-fila">Mantener la sesión iniciada en</span>
         ${(ajustes.mantenerSitios || []).map((h) => `
           <div class="fila-lista">
             <span class="sitio">${esc(h)}</span>
             <button class="ib peq" data-mantener-quitar="${esc(h)}" title="Quitar">${icono("cerrar", 14)}</button>
-          </div>`).join("") || `<div class="texto-suave">Ningún sitio: se cerrarán todas tus sesiones.</div>`}
+          </div>`).join("") || `<span class="texto-suave">Ningún sitio: se cerrarán todas tus sesiones.</span>`}
         ${E.sitio && !(ajustes.mantenerSitios || []).includes(E.sitio) && !actual()?.privada
-          ? `<button class="boton ancho" data-mantener-anadir="${esc(E.sitio)}" style="margin-top:10px">Mantener ${esc(E.sitio)}</button>` : ""}` : ""}
-    </div>
-
-    <div class="titulo-seccion">Personalizar</div>
-    <div class="tarjeta-panel">
-      <div class="texto-suave" style="margin-bottom:10px">Nombre, colores, buscador, página de inicio y servidores VPN.</div>
-      <div style="display:flex;gap:8px">
-        <button class="boton" data-accion="editar-config">Editar configuración</button>
-        <button class="boton" data-accion="reiniciar">Reiniciar</button>
+          ? `<button class="boton ancho" data-mantener-anadir="${esc(E.sitio)}">Mantener ${esc(E.sitio)}</button>` : ""}
+      </div>` : ""}
+      <div class="fila columna">
+        <button class="boton peligro ancho ${confirmarBorrado ? "confirmar" : ""}" data-accion="borrar-datos">
+          ${icono("papelera", 15)} ${confirmarBorrado ? "Pulsa otra vez para confirmar" : "Borrar cookies y caché ahora"}
+        </button>
+        <span class="texto-suave">Cerrará tus sesiones en las webs. Favoritos y ajustes se mantienen.</span>
       </div>
     </div>
 
-    <div class="titulo-seccion">Atajos</div>
-    <div class="tarjeta-panel atajos">
-      <span>Nueva pestaña / privada</span><kbd>Ctrl T · Ctrl Mayús N</kbd>
-      <span>Reabrir pestaña cerrada</span><kbd>Ctrl Mayús T</kbd>
-      <span>Buscar en la página</span><kbd>Ctrl F</kbd>
-      <span>Zoom</span><kbd>Ctrl + · Ctrl − · Ctrl 0</kbd>
-      <span>Descargas</span><kbd>Ctrl J</kbd>
-      <span>Ir a la barra de direcciones</span><kbd>Ctrl L</kbd>
-      <span>Ir a la pestaña 1…9</span><kbd>Ctrl 1…9</kbd>
-      <span>Pantalla completa</span><kbd>F11</kbd>
+    ${seccion("lapiz", "Personalizar")}
+    <div class="grupo">
+      <div class="fila columna">
+        <span class="texto-suave">Nombre, colores, buscador, página de inicio y servidores VPN.</span>
+        <div class="dos-botones">
+          <button class="boton" data-accion="editar-config">Editar configuración</button>
+          <button class="boton" data-accion="reiniciar">Reiniciar</button>
+        </div>
+      </div>
     </div>
 
-    <div class="titulo-seccion">Acerca de</div>
-    <div class="tarjeta-panel fila-ajuste">
-      <img src="../paginas/logo.png" alt="" class="logo-ajustes">
-      <div style="flex:1"><b>${esc(CFG.nombre)} ${esc(versiones.app)}</b><span class="texto-suave" id="texto-act">${textoActualizacion(act)}</span></div>
-      ${act.estado === "lista"
-        ? `<button class="boton principal" data-accion="actualizacion-instalar">Reiniciar</button>`
-        : `<button class="boton" data-accion="actualizacion-buscar" ${act.disponible ? "" : "disabled"}>Buscar</button>`}
+    ${seccion("teclado", "Atajos")}
+    <div class="grupo atajos">
+      ${atajos.map(([t, k]) => `<div class="fila-atajo"><span>${t}</span><span class="teclas">${teclas(k)}</span></div>`).join("")}
     </div>
-    <p class="texto-suave" style="margin:0 4px">Chromium ${esc(versiones.chromium)} · Electron ${esc(versiones.electron)}</p>`;
+
+    ${seccion("info", "Acerca de")}
+    <div class="grupo acerca">
+      <img src="../paginas/logo.png" alt="" class="logo-ajustes">
+      <b class="nombre-app">${esc(CFG.nombre)}</b>
+      <span class="version">Versión ${esc(versiones.app)}</span>
+      <span class="texto-suave" id="texto-act">${textoActualizacion(act)}</span>
+      ${act.estado === "lista"
+        ? `<button class="boton principal" data-accion="actualizacion-instalar">Reiniciar y actualizar</button>`
+        : `<button class="boton" data-accion="actualizacion-buscar" ${act.disponible ? "" : "disabled"}>Buscar actualizaciones</button>`}
+      <span class="motor">Chromium ${esc(versiones.chromium)} · Electron ${esc(versiones.electron)}</span>
+    </div>`;
   conectarPanel(c);
 }
 
