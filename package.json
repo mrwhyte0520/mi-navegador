@@ -1,6 +1,6 @@
 {
   "name": "mi-navegador",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Navegador personalizable basado en Electron (Chromium)",
   "author": "Mi Navegador",
   "main": "src/main/main.js",

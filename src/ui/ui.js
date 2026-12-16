@@ -35,6 +35,8 @@ const RUTAS = {
   libro: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   idiomas: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
   columnas: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
+  llave: '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+  copiar: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   papelera: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
 };
 const icono = (n, t = 18) =>
@@ -421,7 +423,7 @@ function pintarHerramientas() {
   document.querySelectorAll("#herramientas [data-panel]").forEach((b) => b.classList.toggle("activo", b.dataset.panel === panel));
 }
 
-const TITULOS = { descargas: "Descargas", vpn: "VPN", escudo: "Bloqueador de anuncios", ajustes: "Ajustes" };
+const TITULOS = { descargas: "Descargas", vpn: "VPN", escudo: "Bloqueador de anuncios", ajustes: "Ajustes", contrasenas: "Contraseñas" };
 function abrirPanel(nombre) {
   if (panel === nombre) return cerrarPanel();
   panel = nombre;
@@ -451,6 +453,7 @@ function pintarPanel() {
   else if (panel === "vpn") c.innerHTML = htmlVpn();
   else if (panel === "escudo") c.innerHTML = htmlEscudo();
   else if (panel === "ajustes") return pintarAjustes(c);
+  else if (panel === "contrasenas") return pintarContrasenas(c);
   conectarPanel(c);
 }
 
@@ -544,6 +547,56 @@ function htmlEscudo() {
     <p class="texto-suave" style="margin:4px">Usa las listas EasyList y EasyPrivacy (las mismas que uBlock Origin), actualizadas cada 3 días. Si una web no funciona bien, desactívalo un momento.</p>`;
 }
 
+// ---- Contraseñas ----
+async function pintarContrasenas(c) {
+  const g = await api.hacer("contrasenas");
+  if (panel !== "contrasenas") return;
+  c.innerHTML = `
+    <div class="tarjeta-panel texto-suave" style="line-height:1.5">
+      Cifradas con Windows: solo tu usuario puede leerlas. Para rellenar, haz clic en el campo de usuario o contraseña de la web.
+    </div>
+    ${g.cuentas.length ? g.cuentas.map((x) => `
+      <div class="fila-lista cuenta">
+        <span class="sitio"><b>${esc(x.sitio)}</b><br><span class="texto-suave">${esc(x.usuario || "(sin usuario)")}</span></span>
+        <button class="ib peq" data-pw-copiar="${esc(x.id)}" title="Copiar contraseña">${icono("copiar", 15)}</button>
+        <button class="ib peq" data-pw-borrar="${esc(x.id)}" title="Borrar">${icono("papelera", 15)}</button>
+      </div>`).join("") : `<div class="vacio">${icono("llave", 34)}<br>Aún no hay contraseñas.<br><span class="texto-suave">Al iniciar sesión en una web te propondré guardarla.</span></div>`}
+    ${g.nunca.length ? `<div class="titulo-seccion">Nunca guardar en</div>` + g.nunca.map((x) => `
+      <div class="fila-lista">
+        <span class="sitio">${esc(x.sitio)}</span>
+        <button class="ib peq" data-pw-nunca="${esc(x.origen)}" title="Quitar de la lista">${icono("cerrar", 14)}</button>
+      </div>`).join("") : ""}`;
+  c.querySelectorAll("[data-pw-copiar]").forEach((b) => (b.onclick = async () => {
+    if (await api.hacer("contrasena-copiar", b.dataset.pwCopiar)) mostrarAviso(`${icono("check", 16)}<span class="txt">Contraseña copiada al portapapeles</span>`, 3000);
+  }));
+  c.querySelectorAll("[data-pw-borrar]").forEach((b) => (b.onclick = async () => {
+    if (b.dataset.confirmar) { await api.hacer("contrasena-borrar", b.dataset.pwBorrar); pintarPanel(); return; }
+    b.dataset.confirmar = "1"; b.classList.add("peligro-ib"); b.title = "Pulsa otra vez para borrar";
+    setTimeout(() => { delete b.dataset.confirmar; b.classList.remove("peligro-ib"); b.title = "Borrar"; }, 3000);
+  }));
+  c.querySelectorAll("[data-pw-nunca]").forEach((b) => (b.onclick = async () => { await api.hacer("contrasena-nunca-quitar", b.dataset.pwNunca); pintarPanel(); }));
+}
+
+// Tira "¿Guardar la contraseña?" (solo la de la pestaña que estás viendo)
+let pwPendientes = [];
+function pintarTiraContrasena() {
+  const tira = $("#tira-contrasena");
+  const x = pwPendientes.find((p) => p.pestanaId === E.activa);
+  const antes = !tira.hidden;
+  tira.hidden = !x;
+  if (x) {
+    tira.innerHTML = `
+      ${icono("llave", 17)}
+      <span class="txt">¿${x.actualizar ? "Actualizar" : "Guardar"} la contraseña${x.usuario ? ` de <b>${esc(x.usuario)}</b>` : ""} en <b>${esc(x.sitio)}</b>?</span>
+      <button class="boton" data-pw="nunca">Nunca en este sitio</button>
+      <button class="boton" data-pw="no">Ahora no</button>
+      <button class="boton principal" data-pw="guardar">${x.actualizar ? "Actualizar" : "Guardar"}</button>`;
+    tira.querySelectorAll("[data-pw]").forEach((b) => (b.onclick = () => api.hacer("contrasena-responder", { pestanaId: x.pestanaId, que: b.dataset.pw })));
+  }
+  if (antes !== !tira.hidden) medirArea();
+}
+api.on("contrasena", (l) => { pwPendientes = l; pintarTiraContrasena(); });
+
 // ---- Ajustes ----
 let confirmarBorrado = false;
 async function pintarAjustes(c) {
@@ -604,6 +657,22 @@ async function pintarAjustes(c) {
     </button>
     <p class="texto-suave" style="margin:6px 4px 0">Cerrará tus sesiones en las webs. Favoritos y ajustes se mantienen.</p>
 
+    <div class="tarjeta-panel" style="margin-top:12px">
+      <div class="fila-ajuste">
+        <div><b>Borrar datos al cerrar</b><span class="texto-suave">Cookies, caché y datos de las webs se borran cada vez que cierras el navegador.</span></div>
+        <label class="interruptor"><input type="checkbox" data-ajuste="borrarAlCerrar" ${ajustes.borrarAlCerrar ? "checked" : ""}><span></span></label>
+      </div>
+      ${ajustes.borrarAlCerrar ? `
+        <div class="texto-suave" style="margin:12px 0 4px">Mantener la sesión iniciada en:</div>
+        ${(ajustes.mantenerSitios || []).map((h) => `
+          <div class="fila-lista">
+            <span class="sitio">${esc(h)}</span>
+            <button class="ib peq" data-mantener-quitar="${esc(h)}" title="Quitar">${icono("cerrar", 14)}</button>
+          </div>`).join("") || `<div class="texto-suave">Ningún sitio: se cerrarán todas tus sesiones.</div>`}
+        ${E.sitio && !(ajustes.mantenerSitios || []).includes(E.sitio) && !actual()?.privada
+          ? `<button class="boton ancho" data-mantener-anadir="${esc(E.sitio)}" style="margin-top:10px">Mantener ${esc(E.sitio)}</button>` : ""}` : ""}
+    </div>
+
     <div class="titulo-seccion">Personalizar</div>
     <div class="tarjeta-panel">
       <div class="texto-suave" style="margin-bottom:10px">Nombre, colores, buscador, página de inicio y servidores VPN.</div>
@@ -651,7 +720,14 @@ function conectarPanel(c) {
     const valor = el.type === "checkbox" ? el.checked : Number(el.value);
     ajustes[clave] = valor;
     api.hacer("ajuste", { clave, valor });
+    if (clave === "borrarAlCerrar") pintarPanel(); // muestra u oculta la lista de sitios
   }));
+  const mantener = async (sitio, quitar) => {
+    ajustes.mantenerSitios = await api.hacer("mantener-sitio", { sitio, quitar });
+    pintarPanel();
+  };
+  c.querySelectorAll("[data-mantener-quitar]").forEach((b) => (b.onclick = () => mantener(b.dataset.mantenerQuitar, true)));
+  c.querySelectorAll("[data-mantener-anadir]").forEach((b) => (b.onclick = () => mantener(b.dataset.mantenerAnadir, false)));
   c.querySelectorAll("[data-accion]").forEach((el) => {
     const a = el.dataset.accion;
     const fn = {
@@ -704,7 +780,20 @@ function ocultarAviso() {
 }
 
 
+function pintarEspera() {
+  const caja = $("#espera");
+  caja.hidden = !E.esperando;
+  if (caja.hidden) return;
+  const conectando = vpnE.estado === "conectando" && vpnE.nombre;
+  $("#espera-texto").textContent = conectando
+    ? `Conectando a ${vpnE.nombre}…${vpnE.progreso != null ? ` ${vpnE.progreso}%` : ""}`
+    : "Preparando…";
+  caja.querySelector(".texto-suave").hidden = !conectando;
+}
+
 function pintarTodo() {
+  pintarEspera();
+  pintarTiraContrasena();
   pintarPestanas();
   pintarBarra();
   pintarHerramientas();
@@ -760,6 +849,7 @@ api.on("permisos", (p) => { permisosPend = p; pintarPermiso(); });
 api.on("vpn", (v) => {
   vpnE = v;
   if (v.estado !== "apagada") ipReal = null;
+  pintarEspera();
   pintarHerramientas();
   if (panel === "vpn") pintarPanel();
 });

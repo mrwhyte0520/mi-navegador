@@ -62,7 +62,8 @@ function detenerTor() {
 }
 
 // ---- Conexión ----
-async function conectar(servidor, avisar = () => {}) {
+// comprobar=false: no espera a saber la IP (se mira después, en segundo plano)
+async function conectar(servidor, avisar = () => {}, { comprobar = true } = {}) {
   actual = servidor || null;
   let errorTor = null;
   if (actual?.tor) {
@@ -75,6 +76,7 @@ async function conectar(servidor, avisar = () => {}) {
     await ses.closeAllConnections(); // que nada siga saliendo por la ruta anterior
   }
   alCambiarPolitica();
+  if (!errorTor && !comprobar) { funcionando = !!actual; return { ok: true, pendiente: true }; }
   const r = errorTor ? { ok: false, error: errorTor.message } : await comprobarIp();
   funcionando = !!(actual && r.ok);
   return r;
@@ -89,6 +91,11 @@ const SERVICIOS_IP = [
 ];
 
 async function comprobarIp() {
+  const r = await comprobarIpReal();
+  if (actual) funcionando = r.ok;
+  return r;
+}
+async function comprobarIpReal() {
   let hayRespuesta = false;
   let ultimoError = "";
   for (const [url, leer] of SERVICIOS_IP) {

@@ -601,3 +601,28 @@ select {
 .pestana.fijada { flex: 0 0 38px; padding: 0; justify-content: center; }
 .pestana.fijada .tit, .pestana.fijada .x, .pestana.fijada .audio { display: none; }
 .pestana.fijada + .pestana:not(.fijada) { margin-left: 6px; }
+
+/* ---- Espera al arrancar (VPN conectando) ---- */
+#area-pagina { position: relative; }
+#espera {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 15px;
+}
+.anillo-espera {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid var(--linea);
+  border-top-color: var(--acento);
+  animation: girar 0.8s linear infinite;
+}
+
+/* ---- Contraseñas ---- */
+.fila-lista.cuenta { padding: 8px 4px; margin: 0; border-bottom: 1px solid var(--linea); }
+.ib.peligro-ib { color: #fff; background: #d93025 !important; }

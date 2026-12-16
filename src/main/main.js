@@ -15,6 +15,11 @@ const versionChrome = process.versions.chrome.split(".")[0];
 app.userAgentFallback =
   `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${versionChrome}.0.0.0 Safari/537.36`;
 
+// Medir el arranque: MI_NAVEGADOR_TIEMPOS=1 escribe en la consola cuánto tarda cada paso
+const marcarTiempo = process.env.MI_NAVEGADOR_TIEMPOS
+  ? (que) => console.log(`[tiempo] ${(performance.now() / 1000).toFixed(2)}s ${que}`)
+  : () => {};
+marcarTiempo("inicio");
 const datos = require("./datos");
 const marcadores = require("./marcadores");
 const permisos = require("./permisos");
@@ -24,6 +29,7 @@ const vpn = require("./vpn");
 const pestanas = require("./pestanas");
 const actualizador = require("./actualizador");
 const sugerencias = require("./sugerencias");
+const contrasenas = require("./contrasenas");
 
 const cfg = datos.cargarConfig();
 const coloresPropios = cfg.colores || {};
@@ -136,6 +142,7 @@ function configurarSesiones() {
     vpn.registrarSesion(ses);
     bloqueador.registrarSesion(ses);
   }
+  contrasenas.registrarSesion(session.defaultSession); // nunca en la privada
   permisos.setBuscarPestana((wc) => pestanas.porWebContents(wc));
   permisos.onCambio(() => enviar("permisos", permisos.pendientes()));
   descargas.onCambio((lista) => enviar("descargas", lista));
@@ -151,7 +158,7 @@ let estadoVpn = { nombre: null, estado: "apagada", info: null, progreso: null };
 let colaVpn = Promise.resolve();
 const enviarVpn = () => enviar("vpn", estadoVpn);
 
-function conectarVpn(nombre, recargar = true) {
+function conectarVpn(nombre, recargar = true, { rapido = false } = {}) {
   colaVpn = colaVpn.then(async () => {
     const servidor = (cfg.vpn || []).find((s) => s.nombre === nombre) || null;
     const aj = datos.obtenerAjustes();
@@ -159,11 +166,20 @@ function conectarVpn(nombre, recargar = true) {
     datos.guardarAjustes();
     estadoVpn = { nombre: aj.vpn, estado: servidor ? "conectando" : "apagada", info: null, progreso: null };
     enviarVpn();
-    const r = await vpn.conectar(servidor, (pct) => { estadoVpn.progreso = pct; enviarVpn(); });
-    estadoVpn.info = servidor ? r : null;
+    const r = await vpn.conectar(servidor, (pct) => { estadoVpn.progreso = pct; enviarVpn(); }, { comprobar: !rapido });
     estadoVpn.estado = !servidor ? "apagada" : r.ok ? "conectada" : "error";
+    estadoVpn.info = servidor && !r.pendiente ? r : null;
     enviarVpn();
     if (recargar) pestanas.recargarTodas();
+    // Arranque rápido: la IP se mira después, sin hacer esperar a las páginas
+    if (servidor && r.pendiente) {
+      vpn.comprobarIp().then((info) => {
+        if (estadoVpn.nombre !== servidor.nombre) return;
+        estadoVpn.info = info;
+        estadoVpn.estado = info.ok ? "conectada" : "error";
+        enviarVpn();
+      });
+    }
   });
   return colaVpn;
 }
@@ -203,7 +219,7 @@ function crearVentana() {
     },
   });
   if (v.maximizada) win.maximize();
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", () => { marcarTiempo("ventana visible"); win.show(); });
   win.loadFile(path.join(__dirname, "..", "ui", "index.html"));
 
   // La interfaz no puede navegar a otro sitio, abrir ventanas ni hacer zoom
@@ -221,6 +237,12 @@ function crearVentana() {
   });
 
   pestanas.iniciar({ ventana: win, config: cfg, sesionPrivada: sesPrivada, enviar });
+  contrasenas.iniciar({
+    ventana: win,
+    porWebContents: (wc) => pestanas.porWebContents(wc),
+    enviar,
+    abrirGestor: () => enviar("abrir-panel", "contrasenas"),
+  });
   sugerencias.iniciar({
     ventana: win, cfg,
     pestanas: () => { const e = pestanas.estado(); return e.pestanas.map((p) => ({ ...p, activa: p.id === e.activa })); },
@@ -256,6 +278,8 @@ function datosIniciales() {
       restaurar: aj.restaurar ?? cfg.restaurarPestanas,
       dormirMin: aj.dormirMin ?? cfg.dormirPestanasMinutos,
       sugerenciasRed: aj.sugerenciasRed ?? true,
+      borrarAlCerrar: !!aj.borrarAlCerrar,
+      mantenerSitios: aj.mantenerSitios || [],
     },
     versiones: { app: app.getVersion(), electron: process.versions.electron, chromium: process.versions.chrome },
   };
@@ -297,7 +321,7 @@ const ACCIONES = {
     pestanas.recargarActiva();
   },
   ajuste: ({ clave, valor }) => {
-    if (!["restaurar", "dormirMin", "tema", "sugerenciasRed"].includes(clave)) return;
+    if (!["restaurar", "dormirMin", "tema", "sugerenciasRed", "borrarAlCerrar"].includes(clave)) return;
     if (clave === "tema" && !["claro", "oscuro", "sistema"].includes(valor)) return;
     datos.obtenerAjustes()[clave] = valor;
     datos.guardarAjustes();
@@ -313,6 +337,22 @@ const ACCIONES = {
   "sugerencia-elegir": () => sugerencias.elegir(),
   "sugerencias-ocultar": () => sugerencias.ocultar(),
   fijar: (id) => pestanas.fijar(id),
+  "contrasena-responder": (d) => contrasenas.responder(d || {}),
+  contrasenas: () => contrasenas.gestion(),
+  "contrasena-copiar": (id) => contrasenas.copiar(String(id)),
+  "contrasena-borrar": (id) => contrasenas.borrar(String(id)),
+  "contrasena-nunca-quitar": (origen) => contrasenas.quitarNunca(String(origen)),
+  // Sitios cuya sesión se mantiene aunque se borren los datos al cerrar
+  "mantener-sitio": ({ sitio, quitar }) => {
+    const h = String(sitio || "").toLowerCase().replace(/^www\./, "").trim();
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h)) return datos.obtenerAjustes().mantenerSitios || [];
+    const aj = datos.obtenerAjustes();
+    const lista = new Set(aj.mantenerSitios || []);
+    if (quitar) lista.delete(h); else lista.add(h);
+    aj.mantenerSitios = [...lista].sort();
+    datos.guardarAjustes();
+    return aj.mantenerSitios;
+  },
   "imagen-en-imagen": () => pestanas.imagenEnImagen(),
   captura: () => { pestanas.capturar().catch(() => {}); },
   "captura-abrir": (que) => pestanas.abrirCaptura(que),
@@ -405,6 +445,7 @@ function menuPrincipal({ x, y } = {}) {
     { label: "Traducir página al español", enabled: /^https?:/.test(activa?.url || ""), click: () => pestanas.traducir() },
     sep,
     { label: "Descargas", ...atajo("Ctrl+J"), click: panel("descargas") },
+    { label: "Contraseñas", click: panel("contrasenas") },
     { label: "VPN", click: panel("vpn") },
     { label: "Bloqueador de anuncios", click: panel("escudo") },
     sep,
@@ -427,7 +468,7 @@ function menuPrincipal({ x, y } = {}) {
   ]).popup({ window: win, x: Math.round(x ?? 0), y: Math.round(y ?? ALTO_BARRA) });
 }
 
-const RESPONDEN = new Set(["inicial", "actualizacion-estado", "sugerencia-mover", "sugerencia-elegir", "vpn-ip", "permisos-guardados", "borrar-datos", "rendimiento", "dormir-fondo"]);
+const RESPONDEN = new Set(["inicial", "contrasenas", "contrasena-copiar", "mantener-sitio", "actualizacion-estado", "sugerencia-mover", "sugerencia-elegir", "vpn-ip", "permisos-guardados", "borrar-datos", "rendimiento", "dormir-fondo"]);
 
 ipcMain.handle("ui", (e, { tipo, datos: d }) => {
   if (!win || e.sender !== win.webContents) return; // solo la interfaz puede dar órdenes
@@ -443,25 +484,58 @@ ipcMain.handle("ui", (e, { tipo, datos: d }) => {
 // =====================================================
 app.whenReady().then(async () => {
   if (!instanciaPrincipal) return;
+  marcarTiempo("electron listo");
   optimizarImagenGuardada();
   calcularTema();
   marcadores.iniciar(cfg.marcadoresIniciales || []);
   configurarSesiones();
   crearVentana();
 
-  // Antes de cargar ninguna web: filtros del bloqueador y VPN (si estaba activada)
+  // Las pestañas aparecen ya, pero ninguna web se carga hasta tener los filtros
+  // del bloqueador y la VPN (si estaba activada): así tu IP real nunca se filtra
   const aj = datos.obtenerAjustes();
-  await Promise.all([
-    bloqueador.iniciar({ activo: aj.bloqueo ?? true, alBloquear: (id) => pestanas.bloqueado(id) })
-      .catch((err) => console.error("No se pudo iniciar el bloqueador:", err.message)),
-    aj.vpn ? conectarVpn(aj.vpn, false) : null,
-  ]);
-
-  actualizador.iniciar((e) => enviar("actualizacion", e));
-
+  pestanas.esperar(true);
   const url = urlDeArgumentos(process.argv);
   const restaurada = pestanas.restaurar();
   if (url || !restaurada) pestanas.nueva({ url });
+  marcarTiempo("pestañas visibles");
+
+  await Promise.all([
+    bloqueador.iniciar({ activo: aj.bloqueo ?? true, alBloquear: (id) => pestanas.bloqueado(id) })
+      .catch((err) => console.error("No se pudo iniciar el bloqueador:", err.message)),
+    aj.vpn ? conectarVpn(aj.vpn, false, { rapido: true }) : null,
+  ]);
+
+  marcarTiempo("bloqueador y VPN listos");
+  actualizador.iniciar((e) => enviar("actualizacion", e));
+
+  pestanas.esperar(false);
+  marcarTiempo("cargando páginas");
+  pestanas.alCargarPrimera?.(() => marcarTiempo("primera página cargada"));
 });
 
 app.on("window-all-closed", () => app.quit());
+
+// Al cerrar: borrar cookies y datos de las webs (si lo has activado), menos los sitios que mantienes
+let limpiezaHecha = false;
+app.on("before-quit", (e) => {
+  const aj = datos.obtenerAjustes();
+  if (limpiezaHecha || !aj.borrarAlCerrar) return;
+  e.preventDefault();
+  limpiezaHecha = true;
+  const mantener = (aj.mantenerSitios || []).flatMap((h) =>
+    ["https://", "http://"].flatMap((esq) => [esq + h, esq + "www." + h]));
+  const ses = session.defaultSession;
+  const limpiar = Promise.all([
+    ses.clearData({
+      dataTypes: ["cookies", "localStorage", "indexedDB", "serviceWorkers", "fileSystems", "webSQL", "backgroundFetch", "cache"],
+      ...(mantener.length ? { excludeOrigins: mantener } : {}),
+    }),
+    ses.clearCache(),
+    ses.clearAuthCache(),
+  ]);
+  // Como mucho 5 segundos: nunca impedir que el navegador se cierre
+  Promise.race([limpiar, new Promise((r) => setTimeout(r, 5000))])
+    .catch((err) => console.error("No se pudieron borrar los datos al cerrar:", err.message))
+    .finally(() => app.quit());
+});

@@ -25,20 +25,34 @@ const paginaDe = (d) => (d.resourceType === "mainFrame" ? d.url : d.webContents?
 async function iniciar({ activo: inicial, alBloquear }) {
   activo = inicial;
   const cache = datos.ruta("adblock-engine.bin");
+  let viejas = false;
   try {
     const { mtimeMs } = await fs.stat(cache);
-    if (Date.now() - mtimeMs > DIAS_CACHE * 864e5) await fs.unlink(cache);
-  } catch { /* sin caché todavía */ }
+    viejas = Date.now() - mtimeMs > DIAS_CACHE * 864e5;
+  } catch { /* sin caché todavía: se descargan ahora */ }
 
+  // Arranque rápido: si las listas están viejas se usan igualmente y se renuevan
+  // en segundo plano (solo se espera a descargarlas la primera vez)
   bloqueador = await ElectronBlocker.fromPrebuiltAdsAndTracking(fetch, {
     path: cache,
     read: fs.readFile,
     write: fs.writeFile,
   });
-  bloqueador.on("request-blocked", (req) => {
+  const escuchar = (b) => b.on("request-blocked", (req) => {
     totalSesion++;
     alBloquear(req.tabId);
   });
+  escuchar(bloqueador);
+  if (viejas) {
+    setTimeout(async () => {
+      try {
+        const nuevo = await ElectronBlocker.fromPrebuiltAdsAndTracking(fetch);
+        await fs.writeFile(cache, nuevo.serialize());
+        escuchar(nuevo);
+        bloqueador = nuevo; // las siguientes peticiones ya usan las listas nuevas
+      } catch { /* sin conexión: se intentará en el próximo arranque */ }
+    }, 20 * 1000);
+  }
 
   // Canales para ocultar anuncios dentro de la página (una vez para todas las sesiones)
   ipcMain.handle("@ghostery/adblocker/inject-cosmetic-filters", (e, url, msg) =>

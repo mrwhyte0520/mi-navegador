@@ -34,6 +34,8 @@ let enviarUI = () => {};
 const pestanas = [];
 const cerradas = []; // para Ctrl+Mayús+T
 let activaId = null;
+let avisoPrimera = null; // para medir el arranque
+let enEspera = false; // al arrancar: aún no hay VPN/bloqueador, no se carga ninguna web
 let par = null; // pantalla dividida: { a, b } = ids de las dos pestañas (a la izquierda)
 let siguienteId = 1;
 let area = { x: 0, y: 0, width: 800, height: 600 };
@@ -75,6 +77,7 @@ function estado() {
   return {
     activa: activaId,
     pantallaCompleta,
+    esperando: enEspera,
     par: par ? [par.a, par.b] : null,
     dividida: visibles().length === 2,
     marcado: !!p && marcadores.es(p.url),
@@ -121,7 +124,7 @@ function nueva({ url, privada = false, activar: activarla = true, posicion, hist
   let pos = posicion ?? pestanas.length;
   pos = p.fijada ? Math.min(pos, nFijadas) : Math.max(pos, nFijadas);
   pestanas.splice(pos, 0, p);
-  if (dormida) p.dormida = true;
+  if (dormida || enEspera) p.dormida = true;
   else despertar(p);
   if (p.favicon) enviarFavicon(p);
   if (activarla) activar(p.id);
@@ -284,7 +287,10 @@ function eventos(p) {
   wc.on("did-navigate-in-page", (_e, url, principal) => {
     if (principal) { p.url = url; nav(); cambio(); }
   });
-  wc.on("did-finish-load", () => analizarPagina(p));
+  wc.on("did-finish-load", () => {
+    analizarPagina(p);
+    if (avisoPrimera) { avisoPrimera(); avisoPrimera = null; }
+  });
   // Pantalla dividida: al hacer clic en una de las dos mitades, esa pasa a ser la activa
   wc.on("focus", () => {
     if (p.id === activaId || !visibles().includes(p)) return;
@@ -384,7 +390,7 @@ function activar(id) {
   mostrarVisibles();
   enviarUI("buscar-resultado", null);
   if (esNueva(p.url)) enviarUI("enfocar-direccion");
-  else if (!win.webContents.isFocused() || anterior !== p) p.vista.webContents.focus();
+  else if (!win.webContents.isFocused() || anterior !== p) p.vista?.webContents.focus();
   cambio();
 }
 
@@ -448,6 +454,7 @@ function aUrl(texto) {
 }
 
 function cargar(p, url) {
+  if (enEspera) { p.url = url; p.historial = null; p.titulo = url; cambio(); return; } // se cargará al terminar el arranque
   if (!p.vista) despertar(p);
   p.vista.webContents.loadURL(url).catch(() => {});
   p.vista.webContents.focus();
@@ -536,6 +543,7 @@ function visibles() {
 
 // Coloca en la ventana las vistas que tocan y quita las demás
 function mostrarVisibles() {
+  if (enEspera) return cambio(false);
   const ver = visibles();
   for (const x of ver) if (!x.vista) despertar(x);
   for (const x of pestanas) {
@@ -928,6 +936,8 @@ module.exports = {
   atras, adelante, recargar, detener, inicio, imprimir, buscar, silenciar,
   zoomActual: (paso) => zoom(actual(), paso), alternarMarcador, menuFavorito, menuPestana,
   recargarTodas, recargarActiva, refrescarTema, dormirFondo, rendimiento,
+  alCargarPrimera: (fn) => { avisoPrimera = fn; },
+  esperar: (valor) => { enEspera = valor; if (!valor) mostrarVisibles(); else cambio(false); },
   dividir, lectura, traducir, fijar, imagenEnImagen, capturar, abrirCaptura,
   setArea, atajo, estado, favicons, restaurar, guardarSesionYa,
   actualizarWebRTC, bloqueado, porWebContents, esNueva,

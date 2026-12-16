@@ -52,6 +52,7 @@
 
   <!-- Tiras: aparecen bajo la barra y empujan la página hacia abajo -->
   <div id="tira-permiso" class="tira" hidden></div>
+  <div id="tira-contrasena" class="tira" hidden></div>
   <div id="tira-buscar" class="tira" hidden>
     <span data-i="buscarTexto"></span>
     <input id="buscar-texto" type="text" spellcheck="false" placeholder="Buscar en la página" />
@@ -64,7 +65,10 @@
 
   <div id="contenido">
     <!-- La página web se coloca exactamente encima de #area-pagina -->
-    <div id="area-pagina"></div>
+    <div id="area-pagina">
+      <!-- Al arrancar con VPN: las pestañas ya están, las webs esperan a la conexión -->
+      <div id="espera" hidden><div class="anillo-espera"></div><div id="espera-texto">Preparando…</div><div class="texto-suave">Las páginas se cargan cuando la conexión protegida esté lista</div></div>
+    </div>
 
     <!-- Paneles: descargas, VPN, escudo, ajustes -->
     <aside id="cajon" hidden>
