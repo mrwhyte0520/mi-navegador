@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+    body { padding: 0 7px 14px; font: 13px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--texto); }
+    #tarjeta {
+      padding: 8px 0;
+      border-radius: 10px;
+      background: var(--superficie);
+      border: 1px solid color-mix(in srgb, var(--texto) 12%, transparent);
+      box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.28);
+    }
+    .fila {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: 38px;
+      padding: 0 14px;
+      cursor: default;
+    }
+    .fila:hover { background: color-mix(in srgb, var(--texto) 6%, transparent); }
+    .fila.sel { background: color-mix(in srgb, var(--acento) 15%, transparent); }
+    .fila svg { flex-shrink: 0; opacity: 0.55; }
+    .fila.pestana svg, .fila.favorito svg { color: var(--acento); opacity: 1; }
+    .texto { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .detalle { flex: 1 0 auto; color: color-mix(in srgb, var(--texto) 55%, transparent); font-size: 12px; white-space: nowrap; }
+    .detalle::before { content: "— "; }
+    .detalle:empty { display: none; }
+    b { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div id="tarjeta"></div>
+  <script src="sugerencias.js"></script>
+</body>
+</html>

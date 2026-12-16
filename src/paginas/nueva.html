@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data: file:;" />
+  <title>Nueva pestaña</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 17vh;
+      background: var(--pagina);
+      color: var(--texto);
+      font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    }
+    #hora {
+      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      font-size: clamp(52px, 8vw, 84px);
+      font-weight: 300;
+      letter-spacing: -2px;
+      line-height: 1;
+    }
+    #fecha { margin-top: 8px; font-size: 15px; opacity: 0.55; }
+
+    form {
+      display: flex; align-items: center; gap: 12px;
+      width: min(600px, 88vw); height: 50px; margin-top: 34px; padding: 0 18px;
+      border-radius: 25px; border: 1px solid var(--borde);
+      background: var(--campo);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px -6px rgba(0, 0, 0, 0.12);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    form:focus-within {
+      border-color: var(--acento);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 20%, transparent);
+    }
+    form svg { opacity: 0.45; flex-shrink: 0; }
+    input { flex: 1; border: none; outline: none; background: transparent; color: inherit; font: inherit; font-size: 16px; }
+    input::placeholder { color: inherit; opacity: 0.45; }
+
+    #accesos {
+      display: grid; grid-template-columns: repeat(auto-fill, 96px); justify-content: center; gap: 6px;
+      width: min(760px, 92vw); margin-top: 36px;
+    }
+    .acceso {
+      display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px 10px;
+      border-radius: 12px; color: inherit; text-decoration: none;
+      transition: background 0.15s;
+    }
+    .acceso:hover { background: var(--hover); }
+    .icono {
+      display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+      background: var(--campo); border: 1px solid var(--borde);
+      font-size: 19px; font-weight: 600;
+    }
+    .icono img { width: 24px; height: 24px; }
+    .nombre { max-width: 100%; font-size: 12.5px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Con imagen de fondo */
+    body.con-imagen {
+      background-color: #000;
+      background-repeat: no-repeat;
+      color: #fff;
+    }
+    .con-imagen #hora, .con-imagen #fecha { text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+    .con-imagen #fecha { opacity: .85; }
+    .con-imagen form { background: rgba(0,0,0,.35); border-color: rgba(255,255,255,.25); backdrop-filter: blur(12px); }
+    .con-imagen .icono { background: rgba(0,0,0,.35); border-color: rgba(255,255,255,.2); backdrop-filter: blur(8px); }
+    .con-imagen .nombre { opacity: 1; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+    .con-imagen .acceso:hover { background: rgba(255,255,255,.12); }
+
+    /* Pestaña privada */
+    .privada #hora, .privada #fecha, .privada #accesos { display: none; }
+    #aviso-privada { display: none; max-width: 500px; text-align: center; line-height: 1.6; }
+    .privada #aviso-privada { display: block; }
+    #aviso-privada .mascara {
+      display: inline-grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; margin-bottom: 16px;
+      background: #7c4dff; color: #fff;
+    }
+    #aviso-privada h1 { margin: 0 0 8px; font-weight: 600; font-size: 24px; }
+    #aviso-privada p { margin: 0; opacity: 0.7; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div id="aviso-privada">
+    <div class="mascara">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h20"/><path d="M6 12l2-7h8l2 7"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/><path d="M10 17h4"/></svg>
+    </div>
+    <h1>Pestaña privada</h1>
+    <p>No se guardan el historial, las cookies ni los datos de los sitios. Al cerrar la última pestaña privada, todo se borra.<br>
+    Tu proveedor de Internet y las webs aún pueden ver tu actividad: para ocultarla, activa la VPN.</p>
+  </div>
+
+  <div id="hora"></div>
+  <div id="fecha"></div>
+
+  <form id="buscar">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="q" placeholder="Busca o escribe una dirección" autocomplete="off" spellcheck="false" />
+  </form>
+
+  <div id="accesos"></div>
+
+  <script>
+    let datos = {};
+    try { datos = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch {}
+    const col = datos.c || {};
+    const oscuro = datos.t === "oscuro";
+    const css = document.documentElement.style;
+    css.colorScheme = oscuro ? "dark" : "light";
+    css.setProperty("--pagina", oscuro ? "#1b1c20" : "#ffffff");
+    css.setProperty("--campo", oscuro ? "#2a2c32" : "#ffffff");
+    css.setProperty("--borde", oscuro ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.12)");
+    css.setProperty("--hover", oscuro ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.045)");
+    css.setProperty("--texto", col.texto || (oscuro ? "#e8e9ec" : "#1f2328"));
+    css.setProperty("--acento", datos.privada ? "#7c4dff" : col.acento || "#5b5bd6");
+    // Imagen de fondo elegida por ti
+    if (datos.f && /^file:/.test(datos.f)) {
+      document.body.classList.add("con-imagen");
+      // Se coloca como si cubriera TODA la ventana (barra incluida) y se desplaza
+      // hacia arriba lo que mide la barra: así continúa exactamente la imagen de arriba
+      const url = `url("${datos.f.replace(/"/g, "%22")}")`;
+      const desplazamiento = Number(datos.o) || 40;
+      const img = new Image();
+      const colocar = () => {
+        if (!img.naturalWidth) return;
+        const W = innerWidth, H = innerHeight + desplazamiento;
+        const k = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+        const w = img.naturalWidth * k, h = img.naturalHeight * k;
+        const x = (W - w) * 0.5, y = (H - h) * 0.4 - desplazamiento;
+        document.body.style.backgroundImage = `linear-gradient(rgba(0,0,0,.22), rgba(0,0,0,.22)), ${url}`;
+        document.body.style.backgroundSize = `100% 100%, ${w}px ${h}px`;
+        document.body.style.backgroundPosition = `0 0, ${x}px ${y}px`;
+      };
+      img.onload = colocar;
+      img.src = datos.f;
+      addEventListener("resize", colocar);
+    }
+    if (datos.privada) { document.body.classList.add("privada"); document.title = "Pestaña privada"; }
+
+    // Reloj
+    const reloj = () => {
+      const d = new Date();
+      document.getElementById("hora").textContent = d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+      const f = d.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+      document.getElementById("fecha").textContent = f[0].toUpperCase() + f.slice(1);
+    };
+    reloj();
+    setInterval(reloj, 1000);
+
+    // Búsqueda
+    const buscador = datos.b || "https://duckduckgo.com/?q=%s";
+    function aUrl(t) {
+      t = t.trim();
+      if (/^[a-z]+:\/\//i.test(t)) return t;
+      if (/^localhost(:\d+)?(\/|$)/.test(t)) return "http://" + t;
+      if (!t.includes(" ") && /^[^\s]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(t)) return "https://" + t;
+      return buscador.replace("%s", encodeURIComponent(t));
+    }
+    document.getElementById("buscar").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = document.getElementById("q").value;
+      if (q.trim()) location.href = aUrl(q);
+    });
+
+    // Accesos directos = favoritos (en privada no se muestran ni se piden sus iconos)
+    const cont = document.getElementById("accesos");
+    (datos.privada ? [] : datos.m || []).forEach((m) => {
+      const a = document.createElement("a");
+      a.className = "acceso";
+      a.href = m.url;
+      a.title = m.url;
+      const ic = document.createElement("div");
+      ic.className = "icono";
+      let host = "";
+      try { host = new URL(m.url).hostname; } catch {}
+      const img = document.createElement("img");
+      img.src = `https://icons.duckduckgo.com/ip3/${host}.ico`;
+      img.onerror = () => { img.remove(); ic.textContent = (m.titulo || host || "?")[0].toUpperCase(); };
+      ic.appendChild(img);
+      const nom = document.createElement("div");
+      nom.className = "nombre";
+      nom.textContent = m.titulo;
+      a.append(ic, nom);
+      cont.appendChild(a);
+    });
+  </script>
+</body>
+</html>

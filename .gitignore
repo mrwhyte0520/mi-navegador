@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# Programas de Tor (se descargan aparte, ver README)
+tor/
+*.log

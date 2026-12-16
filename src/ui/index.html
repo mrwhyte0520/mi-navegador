@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: file:; connect-src 'none';" />
+  <title>Mi Navegador</title>
+  <link rel="stylesheet" href="estilo.css" />
+</head>
+<body>
+  <!-- =============== UNA SOLA BARRA =============== -->
+  <!-- Filtro "pintura": deforma los bordes de las manchas de color como pinceladas -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="pintura" x="-5%" y="-50%" width="110%" height="200%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="3" seed="7" result="ruido" />
+      <feDisplacementMap in="SourceGraphic" in2="ruido" scale="38" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+
+  <header id="barra">
+    <div id="lienzo" aria-hidden="true"></div>
+    <div id="nav">
+      <button id="btn-atras" class="ib" data-i="atras" title="Atrás (Alt+←)"></button>
+      <button id="btn-adelante" class="ib" data-i="adelante" title="Adelante (Alt+→)"></button>
+      <button id="btn-recargar" class="ib" data-i="recargar" title="Recargar (F5)"></button>
+    </div>
+
+    <div id="omni">
+      <span id="omni-icono"></span>
+      <span id="chip-privada" hidden><span data-i="mascara" class="mini"></span>Privada</span>
+      <input id="direccion" type="text" spellcheck="false" autocomplete="off" placeholder="Busca o escribe una dirección" />
+      <button id="btn-zoom" hidden title="Restablecer zoom (Ctrl+0)"></button>
+      <button id="btn-lectura" class="ib peq" data-i="libro" title="Modo lectura (F9)" hidden></button>
+      <button id="btn-traducir" class="ib peq" data-i="idiomas" title="Traducir al español" hidden></button>
+      <button id="btn-marcador" class="ib peq" data-i="estrella" title="Añadir a favoritos (Ctrl+D)"></button>
+    </div>
+
+    <div id="pestanas">
+      <div id="lista-pestanas"><button id="btn-nueva" class="ib" data-i="mas" title="Nueva pestaña (Ctrl+T)"></button></div>
+    </div>
+
+    <div id="herramientas">
+      <button id="btn-dividir" class="ib" data-i="columnas" title="Pantalla dividida (Ctrl+Mayús+S)"></button>
+      <button id="btn-escudo" class="ib" data-panel="escudo" title="Bloqueador de anuncios"><span data-i="escudoOk"></span><b class="insignia"></b></button>
+      <button id="btn-vpn" class="ib" data-panel="vpn" title="VPN"><span data-i="vpn"></span><b class="punto"></b></button>
+      <button id="btn-descargas" class="ib" data-panel="descargas" title="Descargas (Ctrl+J)" hidden><span data-i="descarga"></span><b class="insignia"></b></button>
+      <button id="btn-menu" class="ib" data-i="menu" title="Menú"></button>
+    </div>
+
+    <div id="progreso"></div>
+  </header>
+
+  <!-- Tiras: aparecen bajo la barra y empujan la página hacia abajo -->
+  <div id="tira-permiso" class="tira" hidden></div>
+  <div id="tira-buscar" class="tira" hidden>
+    <span data-i="buscarTexto"></span>
+    <input id="buscar-texto" type="text" spellcheck="false" placeholder="Buscar en la página" />
+    <span id="buscar-cuenta"></span>
+    <button id="buscar-ant" class="ib peq" data-i="arriba" title="Anterior (Mayús+Intro)"></button>
+    <button id="buscar-sig" class="ib peq" data-i="abajo" title="Siguiente (Intro)"></button>
+    <button id="buscar-cerrar" class="ib peq" data-i="cerrar" title="Cerrar (Esc)"></button>
+  </div>
+  <div id="aviso" class="tira" hidden></div>
+
+  <div id="contenido">
+    <!-- La página web se coloca exactamente encima de #area-pagina -->
+    <div id="area-pagina"></div>
+
+    <!-- Paneles: descargas, VPN, escudo, ajustes -->
+    <aside id="cajon" hidden>
+      <header id="cajon-cabecera">
+        <h2 id="cajon-titulo"></h2>
+        <button id="btn-cerrar-cajon" class="ib" data-i="cerrar" title="Cerrar (Esc)"></button>
+      </header>
+      <div id="cajon-cuerpo"></div>
+    </aside>
+  </div>
+
+  <script src="ui.js"></script>
+</body>
+</html>
