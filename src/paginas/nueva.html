@@ -16,6 +16,10 @@
       color: var(--texto);
       font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     }
+    #logo {
+      width: 76px; height: 76px; margin-bottom: 18px; border-radius: 18px;
+      filter: drop-shadow(0 8px 24px rgba(214, 64, 255, 0.35));
+    }
     #hora {
       font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
       font-size: clamp(52px, 8vw, 84px);
@@ -73,7 +77,7 @@
     .con-imagen .acceso:hover { background: rgba(255,255,255,.12); }
 
     /* Pestaña privada */
-    .privada #hora, .privada #fecha, .privada #accesos { display: none; }
+    .privada #hora, .privada #fecha, .privada #accesos, .privada #logo { display: none; }
     #aviso-privada { display: none; max-width: 500px; text-align: center; line-height: 1.6; }
     .privada #aviso-privada { display: block; }
     #aviso-privada .mascara {
@@ -94,6 +98,7 @@
     Tu proveedor de Internet y las webs aún pueden ver tu actividad: para ocultarla, activa la VPN.</p>
   </div>
 
+  <img id="logo" src="logo.png" alt="" />
   <div id="hora"></div>
   <div id="fecha"></div>
 

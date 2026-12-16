@@ -196,7 +196,7 @@ function posicionVisible(v) {
 function crearVentana() {
   const aj = datos.obtenerAjustes();
   const v = aj.ventana || {};
-  const icono = path.join(__dirname, "..", "..", "build", "icon.png");
+  const icono = path.join(__dirname, "..", "paginas", "logo.png"); // también dentro del programa instalado
   win = new BrowserWindow({
     width: v.width || 1360,
     height: v.height || 860,

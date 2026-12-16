@@ -1,6 +1,6 @@
 {
   "name": "mi-navegador",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "Navegador personalizable basado en Electron (Chromium)",
   "author": "Mi Navegador",
   "main": "src/main/main.js",
@@ -52,7 +52,7 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -66,7 +66,10 @@
       ],
       "language": "3082",
       "runAfterFinish": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
     },
     "publish": [
       {

@@ -626,3 +626,4 @@ select {
 /* ---- Contraseñas ---- */
 .fila-lista.cuenta { padding: 8px 4px; margin: 0; border-bottom: 1px solid var(--linea); }
 .ib.peligro-ib { color: #fff; background: #d93025 !important; }
+.logo-ajustes { width: 44px; height: 44px; border-radius: 11px; flex-shrink: 0; }

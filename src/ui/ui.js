@@ -696,7 +696,8 @@ async function pintarAjustes(c) {
 
     <div class="titulo-seccion">Acerca de</div>
     <div class="tarjeta-panel fila-ajuste">
-      <div><b>${esc(CFG.nombre)} ${esc(versiones.app)}</b><span class="texto-suave" id="texto-act">${textoActualizacion(act)}</span></div>
+      <img src="../paginas/logo.png" alt="" class="logo-ajustes">
+      <div style="flex:1"><b>${esc(CFG.nombre)} ${esc(versiones.app)}</b><span class="texto-suave" id="texto-act">${textoActualizacion(act)}</span></div>
       ${act.estado === "lista"
         ? `<button class="boton principal" data-accion="actualizacion-instalar">Reiniciar</button>`
         : `<button class="boton" data-accion="actualizacion-buscar" ${act.disponible ? "" : "disabled"}>Buscar</button>`}

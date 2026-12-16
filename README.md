@@ -1,3 +1,5 @@
+<p align="center"><img src="build/icon.png" width="160" alt="Logo de Mi Navegador"></p>
+
 # Mi Navegador
 
 Navegador personal para Windows hecho con [Electron](https://www.electronjs.org/) (Chromium).
