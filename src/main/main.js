@@ -30,6 +30,7 @@ const pestanas = require("./pestanas");
 const actualizador = require("./actualizador");
 const sugerencias = require("./sugerencias");
 const contrasenas = require("./contrasenas");
+const medios = require("./medios");
 
 const cfg = datos.cargarConfig();
 const coloresPropios = cfg.colores || {};
@@ -141,6 +142,7 @@ function configurarSesiones() {
     descargas.registrarSesion(ses);
     vpn.registrarSesion(ses);
     bloqueador.registrarSesion(ses);
+    medios.registrarSesion(ses);
   }
   contrasenas.registrarSesion(session.defaultSession); // nunca en la privada
   permisos.setBuscarPestana((wc) => pestanas.porWebContents(wc));
@@ -280,6 +282,8 @@ function datosIniciales() {
       sugerenciasRed: aj.sugerenciasRed ?? true,
       borrarAlCerrar: !!aj.borrarAlCerrar,
       mantenerSitios: aj.mantenerSitios || [],
+      pipAuto: aj.pipAuto ?? true,
+      bloquearAutoplay: aj.bloquearAutoplay ?? true,
     },
     versiones: { app: app.getVersion(), electron: process.versions.electron, chromium: process.versions.chrome },
   };
@@ -321,7 +325,7 @@ const ACCIONES = {
     pestanas.recargarActiva();
   },
   ajuste: ({ clave, valor }) => {
-    if (!["restaurar", "dormirMin", "tema", "sugerenciasRed", "borrarAlCerrar"].includes(clave)) return;
+    if (!["restaurar", "dormirMin", "tema", "sugerenciasRed", "borrarAlCerrar", "pipAuto", "bloquearAutoplay"].includes(clave)) return;
     if (clave === "tema" && !["claro", "oscuro", "sistema"].includes(valor)) return;
     datos.obtenerAjustes()[clave] = valor;
     datos.guardarAjustes();
@@ -354,7 +358,23 @@ const ACCIONES = {
     return aj.mantenerSitios;
   },
   "imagen-en-imagen": () => pestanas.imagenEnImagen(),
-  captura: () => { pestanas.capturar().catch(() => {}); },
+  captura: (modo) => { pestanas.capturar(undefined, ["visible", "completa", "recortar"].includes(modo) ? modo : "visible").catch(() => {}); },
+  "menu-captura": ({ x, y } = {}) => Menu.buildFromTemplate(pestanas.menuCaptura()).popup({ window: win, x: Math.round(x ?? 0), y: Math.round(y ?? ALTO_BARRA) }),
+  medio: ({ id, que } = {}) => pestanas.accionMedio(id, String(que)),
+  "menu-volumen": (d) => pestanas.menuVolumen(d || {}),
+  // Código QR de la página actual (para abrirla en el móvil)
+  qr: async () => {
+    const e = pestanas.estado();
+    const p = e.pestanas.find((x) => x.id === e.activa);
+    if (!p || !/^https?:\/\//i.test(p.url)) return { error: "Esta página no tiene una dirección que se pueda abrir en otro dispositivo." };
+    try {
+      const imagen = await require("qrcode").toDataURL(p.url, { margin: 1, width: 480, errorCorrectionLevel: "M", color: { dark: "#111111", light: "#ffffff" } });
+      return { url: p.url, titulo: p.titulo, imagen };
+    } catch {
+      return { url: p.url, titulo: p.titulo, error: "La dirección es demasiado larga para un código QR." };
+    }
+  },
+  "copiar-texto": (t) => { require("electron").clipboard.writeText(String(t).slice(0, 10000)); },
   "captura-abrir": (que) => pestanas.abrirCaptura(que),
   "bloqueo-sitio": () => {
     const e = pestanas.estado();
@@ -459,16 +479,17 @@ function menuPrincipal({ x, y } = {}) {
     },
     { label: "Buscar en la página", ...atajo("Ctrl+F"), click: () => { win.webContents.focus(); enviar("abrir-buscar"); } },
     { label: "Imprimir…", ...atajo("Ctrl+P"), click: () => pestanas.imprimir() },
-    { label: "Captura de pantalla", click: () => pestanas.capturar().catch(() => {}) },
+    { label: "Captura de pantalla", submenu: pestanas.menuCaptura() },
+    { label: "Código QR de la página", enabled: /^https?:/.test(activa?.url || ""), click: panel("qr") },
     { label: "Imagen en imagen (vídeo)", click: () => pestanas.imagenEnImagen() },
     { label: "Pantalla completa", ...atajo("F11"), click: () => win.setFullScreen(!win.isFullScreen()) },
     sep,
-    { label: "Tema", submenu: [tema("claro", "Claro"), tema("oscuro", "Oscuro"), tema("sistema", "Como Windows")] },
+    { label: "Tema", submenu: [tema("claro", "Claro"), tema("oscuro", "Oscuro"), tema("sistema", "Sistema")] },
     { label: "Ajustes", click: panel("ajustes") },
   ]).popup({ window: win, x: Math.round(x ?? 0), y: Math.round(y ?? ALTO_BARRA) });
 }
 
-const RESPONDEN = new Set(["inicial", "contrasenas", "contrasena-copiar", "mantener-sitio", "actualizacion-estado", "sugerencia-mover", "sugerencia-elegir", "vpn-ip", "permisos-guardados", "borrar-datos", "rendimiento", "dormir-fondo"]);
+const RESPONDEN = new Set(["inicial", "qr", "contrasenas", "contrasena-copiar", "mantener-sitio", "actualizacion-estado", "sugerencia-mover", "sugerencia-elegir", "vpn-ip", "permisos-guardados", "borrar-datos", "rendimiento", "dormir-fondo"]);
 
 ipcMain.handle("ui", (e, { tipo, datos: d }) => {
   if (!win || e.sender !== win.webContents) return; // solo la interfaz puede dar órdenes

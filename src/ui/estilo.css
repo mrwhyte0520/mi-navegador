@@ -736,3 +736,51 @@ select:focus-visible { border-color: var(--acento); }
 .fila-lista.cuenta { padding: 8px 4px; margin: 0; border-bottom: 1px solid var(--linea); }
 .ib.peligro-ib { color: #fff; background: #d93025 !important; }
 .logo-ajustes { width: 44px; height: 44px; border-radius: 11px; flex-shrink: 0; }
+
+/* ---- Código QR ---- */
+#omni:not(:hover):not(:focus-within) #btn-qr:not(.activo) { opacity: 0; }
+.tarjeta-panel.qr { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 12px; padding: 18px 16px; text-align: center; }
+.tarjeta-panel.qr img { width: 230px; height: 230px; margin-bottom: 8px; padding: 10px; border-radius: 14px; background: #fff; image-rendering: pixelated; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); }
+.tarjeta-panel.qr b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta-panel.qr .texto-suave { max-width: 100%; word-break: break-all; font-size: 11.5px; line-height: 1.4; }
+.nota + .boton { margin-top: 12px; }
+
+/* ---- Mini reproductor de la barra ---- */
+#reproductor {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 30px;
+  margin-right: 6px;
+  padding: 0 3px 0 3px;
+  border-radius: 10px;
+  background: var(--cristal, var(--suave));
+  -webkit-app-region: no-drag;
+  animation: aparecer-rep 0.2s ease-out;
+}
+@keyframes aparecer-rep { from { opacity: 0; transform: scale(0.95); } }
+#reproductor[hidden] { display: none; }
+#rep-info {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  max-width: 190px;
+  padding: 0 6px 0 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+#rep-info:hover { background: var(--hover); }
+#rep-icono { width: 16px; height: 16px; flex-shrink: 0; border-radius: 3px; }
+#rep-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+#rep-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; }
+#rep-artista { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; color: var(--apagado); }
+#rep-play svg, #rep-ant svg, #rep-sig svg { fill: currentColor; }
+#rep-play { color: var(--acento); }
+.fondo-imagen #rep-play { color: #fff; }
+/* Mientras suena, el icono late suavemente */
+#reproductor.sonando #rep-icono { animation: latido-rep 1.6s ease-in-out infinite; }
+@keyframes latido-rep { 50% { transform: scale(0.86); } }
+@media (max-width: 1180px) { #rep-texto { display: none; } #rep-info { padding: 0 4px; } }

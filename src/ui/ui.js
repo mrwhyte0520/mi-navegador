@@ -45,6 +45,10 @@ const RUTAS = {
   teclado: '<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
   lapiz: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
   imagen: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+  anterior: '<path d="M17.97 4.29A2 2 0 0 1 21 6v12a2 2 0 0 1-3.03 1.72l-10-6a2 2 0 0 1 0-3.43z"/><path d="M3 20V4"/>',
+  siguiente: '<path d="M21 4v16"/><path d="M6.03 4.29A2 2 0 0 0 3 6v12a2 2 0 0 0 3.03 1.72l10-6a2 2 0 0 0 0-3.43z"/>',
+  musica: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  qr: '<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>',
 };
 const icono = (n, t = 18) =>
   `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${RUTAS[n] || ""}</svg>`;
@@ -270,6 +274,9 @@ function pintarBarra() {
   $("#btn-dividir").classList.toggle("activo", !!E.dividida);
   $("#btn-dividir").title = E.dividida ? "Quitar pantalla dividida (Ctrl+Mayús+S)" : "Pantalla dividida (Ctrl+Mayús+S)";
 
+  $("#btn-qr").hidden = !/^https?:/i.test(p.url || "") || p.nueva || p.error;
+  $("#btn-qr").classList.toggle("activo", panel === "qr");
+
   const estrella = $("#btn-marcador");
   estrella.hidden = p.nueva || p.error;
   estrella.classList.toggle("marcado", !!E.marcado);
@@ -330,6 +337,7 @@ $("#btn-adelante").onclick = () => api.hacer("adelante");
 $("#btn-recargar").onclick = () => api.hacer(actual()?.cargando ? "detener" : "recargar");
 $("#btn-zoom").onclick = () => api.hacer("zoom", 0);
 $("#btn-marcador").onclick = () => api.hacer("marcador");
+$("#btn-qr").onclick = () => abrirPanel("qr");
 $("#btn-nueva").onclick = () => api.hacer("nueva");
 $("#btn-lectura").onclick = () => api.hacer("lectura");
 $("#btn-traducir").onclick = () => api.hacer("traducir");
@@ -428,15 +436,47 @@ function pintarHerramientas() {
   escudo.title = E.bloqueoActivo && !E.bloqueoSitio ? `Bloqueador desactivado en ${E.sitio}` : E.bloqueoActivo ? `Bloqueador: ${n} anuncios y rastreadores bloqueados aquí` : "Bloqueador desactivado";
 
   document.querySelectorAll("#herramientas [data-panel]").forEach((b) => b.classList.toggle("activo", b.dataset.panel === panel));
+  $("#btn-qr").classList.toggle("activo", panel === "qr");
+  pintarReproductor();
 }
 
-const TITULOS = { descargas: "Descargas", vpn: "VPN", escudo: "Bloqueador de anuncios", ajustes: "Ajustes", contrasenas: "Contraseñas" };
+// ---- Mini reproductor: lo que suena en otra pestaña ----
+function pintarReproductor() {
+  const m = E.medio;
+  const r = $("#reproductor");
+  r.hidden = !m || m.visible;
+  if (r.hidden) return;
+  $("#rep-titulo").textContent = m.titulo || "Reproduciendo";
+  $("#rep-artista").textContent = m.artista || "";
+  $("#rep-info").title = `${m.titulo}${m.artista ? " · " + m.artista : ""}\nIr a la pestaña`;
+  const ic = favicons.get(m.id);
+  $("#rep-icono").hidden = !ic;
+  if (ic && $("#rep-icono").getAttribute("src") !== ic) $("#rep-icono").src = ic;
+  const play = $("#rep-play");
+  ponerIcono(play, m.reproduciendo ? "pausa" : "play", 15);
+  play.title = m.reproduciendo ? "Pausa" : "Reproducir";
+  r.classList.toggle("sonando", m.reproduciendo);
+  const vol = $("#rep-vol");
+  ponerIcono(vol, m.silenciada || !m.volumen ? "silencio" : "altavoz", 15);
+  vol.title = `Volumen de esta pestaña: ${m.silenciada ? "silenciada" : Math.round(m.volumen * 100) + " %"}`;
+}
+const medioAccion = (que) => E.medio && api.hacer("medio", { id: E.medio.id, que });
+$("#rep-info").onclick = () => medioAccion("ir");
+$("#rep-play").onclick = () => medioAccion("alternar");
+$("#rep-ant").onclick = () => medioAccion("anterior");
+$("#rep-sig").onclick = () => medioAccion("siguiente");
+$("#rep-vol").onclick = (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  if (E.medio) api.hacer("menu-volumen", { id: E.medio.id, x: r.left, y: r.bottom + 4 });
+};
+
+const TITULOS = { descargas: "Descargas", vpn: "VPN", escudo: "Bloqueador de anuncios", ajustes: "Ajustes", contrasenas: "Contraseñas", qr: "Abrir en el móvil" };
 function abrirPanel(nombre) {
   if (panel === nombre) return cerrarPanel();
   panel = nombre;
   $("#cajon").hidden = false;
   $("#cajon-titulo").textContent = TITULOS[nombre];
-  $("#cajon-icono").innerHTML = icono({ descargas: "descarga", vpn: "vpn", escudo: "escudoOk", ajustes: "ajustes", contrasenas: "llave" }[nombre], 16);
+  $("#cajon-icono").innerHTML = icono({ descargas: "descarga", vpn: "vpn", escudo: "escudoOk", ajustes: "ajustes", contrasenas: "llave", qr: "qr" }[nombre], 16);
   if (nombre === "vpn" && vpnE.estado === "apagada" && !ipReal) {
     api.hacer("vpn-ip").then((r) => { ipReal = r; if (panel === "vpn") pintarPanel(); });
   }
@@ -462,6 +502,7 @@ function pintarPanel() {
   else if (panel === "escudo") c.innerHTML = htmlEscudo();
   else if (panel === "ajustes") return pintarAjustes(c);
   else if (panel === "contrasenas") return pintarContrasenas(c);
+  else if (panel === "qr") return pintarQr(c);
   conectarPanel(c);
 }
 
@@ -555,6 +596,24 @@ function htmlEscudo() {
     <p class="texto-suave" style="margin:4px">Usa las listas EasyList y EasyPrivacy (las mismas que uBlock Origin), actualizadas cada 3 días. Si una web no funciona bien, desactívalo un momento.</p>`;
 }
 
+// ---- Código QR de la página ----
+let qrUrl = "";
+async function pintarQr(c) {
+  const r = await api.hacer("qr");
+  if (panel !== "qr") return;
+  qrUrl = r.url || "";
+  c.innerHTML = r.imagen ? `
+    <div class="tarjeta-panel qr">
+      <img src="${r.imagen}" alt="Código QR de la página">
+      <b>${esc(r.titulo || "")}</b>
+      <span class="texto-suave">${esc(r.url)}</span>
+    </div>
+    <p class="nota">Apunta con la cámara del móvil al código y toca el enlace que aparece: se abre esta misma página allí.</p>
+    <button class="boton ancho" data-accion="qr-copiar" style="margin-top:12px">${icono("copiar", 15)} Copiar enlace</button>`
+    : `<div class="vacio">${icono("qr", 34)}<br>${esc(r.error)}</div>`;
+  conectarPanel(c);
+}
+
 // ---- Contraseñas ----
 async function pintarContrasenas(c) {
   const g = await api.hacer("contrasenas");
@@ -620,7 +679,7 @@ async function pintarAjustes(c) {
   const atajos = [
     ["Nueva pestaña", "Ctrl T"], ["Pestaña privada", "Ctrl Mayús N"], ["Reabrir pestaña cerrada", "Ctrl Mayús T"],
     ["Ir a la pestaña 1…9", "Ctrl 1…9"], ["Barra de direcciones", "Ctrl L"], ["Buscar en la página", "Ctrl F"],
-    ["Pantalla dividida", "Ctrl Mayús S"], ["Modo lectura", "F9"], ["Acercar · alejar", "Ctrl + · Ctrl −"],
+    ["Pantalla dividida", "Ctrl Mayús S"], ["Recortar y marcar captura", "Ctrl Mayús X"], ["Modo lectura", "F9"], ["Acercar · alejar", "Ctrl + · Ctrl −"],
     ["Zoom normal", "Ctrl 0"], ["Descargas", "Ctrl J"], ["Pantalla completa", "F11"],
   ];
   const fondoTipo = CFG.fondo?.tipo || "pintura";
@@ -650,6 +709,13 @@ async function pintarAjustes(c) {
       ${fila("Sugerencias de búsqueda", "Tu buscador propone búsquedas mientras escribes (recibe lo que tecleas). Nunca en pestañas privadas.", interruptor("sugerenciasRed", ajustes.sugerenciasRed ?? true))}
       ${fila("Reabrir mis pestañas", "Al abrir el navegador vuelven las de la última vez.", interruptor("restaurar", ajustes.restaurar))}
     </div>
+
+    ${seccion("musica", "Multimedia")}
+    <div class="grupo">
+      ${fila("Imagen en imagen automática", "Si cambias de pestaña con un vídeo sonando, sigue en una ventanita flotante; al volver, regresa a su sitio.", interruptor("pipAuto", ajustes.pipAuto ?? true))}
+      ${fila("Bloquear vídeos que se reproducen solos", "Solo suenan cuando tocas la página. Se aplica a las pestañas que abras desde ahora.", interruptor("bloquearAutoplay", ajustes.bloquearAutoplay ?? true))}
+    </div>
+    <p class="nota">Volumen de cada pestaña: botón derecho en la pestaña → Volumen, o el altavoz del reproductor de la barra.</p>
 
     ${seccion("rayo", "Rendimiento")}
     <div class="grupo">
@@ -750,6 +816,7 @@ function conectarPanel(c) {
     const a = el.dataset.accion;
     const fn = {
       "limpiar-descargas": () => api.hacer("descargas-limpiar"),
+      "qr-copiar": () => { api.hacer("copiar-texto", qrUrl); mostrarAviso(`${icono("check", 16)}<span class="txt">Enlace copiado</span>`, 2500); },
       bloqueo: () => api.hacer("bloqueo", el.checked),
       "editar-config": () => api.hacer("editar-config"),
       "fondo-elegir": () => api.hacer("fondo-elegir"),
@@ -857,10 +924,12 @@ api.on("estado", (e) => {
     else dir.blur();
   }
   pintarTodo();
+  if (panel === "qr" && (antes !== E.activa || urlAntes !== actual()?.url)) pintarPanel();
 });
 api.on("favicon", ({ id, favicon }) => {
   if (favicon) favicons.set(id, favicon); else favicons.delete(id);
   pintarPestanas();
+  pintarReproductor();
 });
 api.on("marcadores", (m) => { marcadores = m; pintarBarra(); });
 api.on("permisos", (p) => { permisosPend = p; pintarPermiso(); });
@@ -909,6 +978,7 @@ api.on("actualizacion", (a) => {
 });
 
 api.on("captura", ({ nombre }) => {
+  if (!nombre) { mostrarAviso(`${icono("check", 16)}<span class="txt">Captura copiada al portapapeles</span>`, 3000); return; }
   const a = mostrarAviso(`${icono("check", 16)}<span class="txt">Captura copiada y guardada en Descargas: <b>${esc(nombre)}</b></span><button class="boton principal" id="cap-abrir">Abrir</button><button class="boton" id="cap-carpeta">Mostrar en carpeta</button>`);
   $("#cap-abrir", a).onclick = () => { api.hacer("captura-abrir", "abrir"); ocultarAviso(); };
   $("#cap-carpeta", a).onclick = () => { api.hacer("captura-abrir", "carpeta"); ocultarAviso(); };

@@ -10,7 +10,10 @@ Navegador personal para Windows hecho con [Electron](https://www.electronjs.org/
 - **Bloqueador de anuncios y rastreadores** (EasyList + EasyPrivacy), desactivable por sitio.
 - **VPN integrada**: Tor (incluido) o Cloudflare WARP / cualquier proxy SOCKS/HTTP.
 - **Pestañas privadas**, pestañas **fijadas**, **pantalla dividida**, pestañas que se **duermen** para ahorrar memoria.
-- **Modo lectura** (Readability), **traductor** (Google Traductor), **imagen en imagen**, **captura de pantalla**.
+- **Modo lectura** (Readability), **traductor** (Google Traductor), **imagen en imagen** (también automática al cambiar de pestaña).
+- **Mini reproductor** en la barra (pausa, siguiente, anterior de lo que suena en otra pestaña), **volumen por pestaña** y bloqueo de vídeos que se reproducen solos.
+- **Capturas**: lo que se ve, la página completa, o recortar y marcar con flechas, recuadros, lápiz y texto (Ctrl+Mayús+X).
+- **Código QR** de la página para abrirla en el móvil.
 - Sugerencias en la barra de direcciones, descargas, permisos por sitio, restaurar sesión.
 - **Actualizaciones automáticas** desde las Releases de este repositorio.
 

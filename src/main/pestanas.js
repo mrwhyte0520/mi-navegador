@@ -1,7 +1,7 @@
 // Gestor de pestañas. Cada pestaña es un WebContentsView (más rápido y estable que <webview>).
 // Solo la pestaña activa está dentro de la ventana; las demás siguen vivas fuera de ella
 // o "dormidas" (sin proceso, para ahorrar memoria) hasta que se vuelven a abrir.
-const { app, WebContentsView, session, Menu, clipboard, shell, ClipboardItem } = require("electron");
+const { app, WebContentsView, session, Menu, clipboard } = require("electron");
 const os = require("os");
 const path = require("path");
 const fs = require("fs");
@@ -11,6 +11,8 @@ const marcadores = require("./marcadores");
 const permisos = require("./permisos");
 const vpn = require("./vpn");
 const bloqueador = require("./bloqueador");
+const medios = require("./medios");
+const capturas = require("./capturas");
 const { paginaError } = require("./pagina-error");
 const { paginaLectura } = require("./pagina-lectura");
 
@@ -58,6 +60,12 @@ function iniciar(opciones) {
     temporizadorMin = setTimeout(dormirFondo, 5 * 60 * 1000);
   });
   for (const ev of ["restore", "show", "focus"]) win.on(ev, () => clearTimeout(temporizadorMin));
+  win.on("resize", () => capturas.cerrarEditor());
+
+  medios.iniciar({
+    ventana: win, porWebContents, lista: () => pestanas, visibles, cambio, silenciar,
+  });
+  capturas.iniciar({ ventana: win, enviar: (c, d) => enviarUI(c, d) });
 }
 
 // =====================================================
@@ -85,12 +93,14 @@ function estado() {
     bloqueadosTotal: bloqueador.total(),
     bloqueoSitio: !!p && !bloqueador.excluido(p.lector?.url || p.url),
     sitio: p ? bloqueador.sitio(p.lector?.url || p.url) : "",
+    medio: medios.estado(),
     pestanas: pestanas.map((x) => ({
       id: x.id, privada: x.privada, url: x.error?.url || x.lector?.url || x.url, titulo: x.titulo,
       cargando: x.cargando, dormida: x.dormida, audible: x.audible, silenciada: x.silenciada,
       bloqueados: x.bloqueados, zoom: x.zoom, puedeAtras: x.puedeAtras, puedeAdelante: x.puedeAdelante,
       error: !!x.error, nueva: esNueva(x.url),
       fijada: !!x.fijada, leyendo: !!x.lector, legible: !!x.legible, traducible: traducible(x),
+      volumen: x.volumen ?? 1,
     })),
   };
 }
@@ -144,6 +154,8 @@ function crearVista(p) {
       safeDialogs: true,
       spellcheck: true,
       plugins: true, // visor de PDF integrado
+      // Vídeos que se reproducen solos: solo cuando ya has tocado la página (como mucho, en silencio)
+      autoplayPolicy: (ajustes().bloquearAutoplay ?? true) ? "document-user-activation-required" : "no-user-gesture-required",
     },
   });
   vista.setBackgroundColor(cfg.colores.pagina);
@@ -208,6 +220,7 @@ function dormir(p) {
   p.dormida = true;
   p.audible = false;
   p.cargando = false;
+  p.conSonido = p.reproduciendo = p.pipAuto = false;
   cambio(false);
 }
 
@@ -318,6 +331,7 @@ function eventos(p) {
     cambio();
   });
   wc.on("audio-state-changed", (e) => { p.audible = e.audible; cambio(false); });
+  medios.vigilar(p, wc);
   wc.on("zoom-changed", (_e, dir) => zoom(p, dir === "in" ? 1 : -1)); // Ctrl + rueda
   wc.on("enter-html-full-screen", () => setPantallaCompleta(true));
   wc.on("leave-html-full-screen", () => setPantallaCompleta(false));
@@ -387,7 +401,9 @@ function activar(id) {
   }
   activaId = id;
   p.ultimoUso = Date.now();
+  capturas.cerrarEditor();
   mostrarVisibles();
+  medios.alCambiarPestana(anterior, p);
   enviarUI("buscar-resultado", null);
   if (esNueva(p.url)) enviarUI("enfocar-direccion");
   else if (!win.webContents.isFocused() || anterior !== p) p.vista?.webContents.focus();
@@ -635,27 +651,24 @@ function imagenEnImagen(p = actual(), x, y) {
   }).catch(() => enviarUI("aviso", "Esta web no permite sacar el vídeo en imagen en imagen."));
 }
 
-// Captura de lo que se ve de la página: se guarda en Descargas y se copia al portapapeles
-let ultimaCaptura = null;
-async function capturar(p = actual()) {
+// Capturas (capturas.js): lo que se ve, la página completa o recortar y marcar
+function capturar(p = actual(), modo = "visible") {
   const wc = p?.vista?.webContents;
-  if (!wc) return;
-  const img = await wc.capturePage();
-  const png = img.toPNG();
-  // Portapapeles (API nueva de Electron: asíncrona, como la de las webs)
-  clipboard.write([new ClipboardItem({ "image/png": new Blob([png], { type: "image/png" }) })]).catch(() => {});
-  const f = new Date();
-  const dos = (n) => String(n).padStart(2, "0");
-  const nombre = `Captura ${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())} ${dos(f.getHours())}.${dos(f.getMinutes())}.${dos(f.getSeconds())}.png`;
-  ultimaCaptura = path.join(app.getPath("downloads"), nombre);
-  await fs.promises.writeFile(ultimaCaptura, png);
-  enviarUI("captura", { nombre });
+  if (!wc) return Promise.resolve();
+  if (modo === "completa") return capturas.completa(wc);
+  if (modo === "recortar") return capturas.recortar(p.vista);
+  return capturas.visible(wc);
 }
-function abrirCaptura(que) {
-  if (!ultimaCaptura || !fs.existsSync(ultimaCaptura)) return;
-  if (que === "carpeta") shell.showItemInFolder(ultimaCaptura);
-  else shell.openPath(ultimaCaptura);
+const abrirCaptura = (que) => capturas.abrir(que);
+
+// Mini reproductor de la barra
+function accionMedio(id, que) {
+  const p = porId(id);
+  if (!p) return;
+  if (que === "ir") return activar(p.id);
+  medios.accion(p, que);
 }
+const menuVolumen = ({ id, x, y }) => medios.menuVolumen(porId(id), x, y);
 
 // =====================================================
 //  MODO LECTURA Y TRADUCTOR
@@ -768,6 +781,7 @@ function atajo(input) {
   if (ctrl && k === "j") return hecho(() => enviarUI("abrir-panel", "descargas"));
   if (ctrl && k === "p") return hecho(imprimir);
   if (ctrl && shift && k === "s") return hecho(() => dividir());
+  if (ctrl && shift && k === "x") return hecho(() => capturar(actual(), "recortar").catch(() => {}));
   if (input.key === "F9") return hecho(lectura);
   if (ctrl && input.key === "F5") return hecho(() => recargar(true));
   if ((ctrl && k === "r") || input.key === "F5") return hecho(() => recargar(false));
@@ -843,7 +857,7 @@ function menuContextual(p, m) {
       { label: "Recargar", click: () => wc.reload() },
       sep,
       { label: "Imprimir…", click: imprimir },
-      { label: "Captura de pantalla", click: () => capturar(p).catch(() => {}) },
+      { label: "Captura de pantalla", submenu: menuCaptura(p) },
       { label: "Buscar en la página", click: () => { win.webContents.focus(); enviarUI("abrir-buscar"); } },
       { label: p.lector ? "Salir del modo lectura" : "Modo lectura", enabled: !!(p.legible || p.lector), click: lectura },
       { label: "Traducir página al español", enabled: /^https?:/.test(p.lector?.url || p.url), click: () => traducir() },
@@ -852,6 +866,16 @@ function menuContextual(p, m) {
   }
   items.push({ label: "Inspeccionar", click: () => wc.inspectElement(m.x, m.y) });
   Menu.buildFromTemplate(items).popup({ window: win });
+}
+
+// Submenú de capturas (menú ⋯ y botón derecho)
+function menuCaptura(p = actual()) {
+  const c = (modo) => () => capturar(p, modo).catch(() => {});
+  return [
+    { label: "Lo que se ve", click: c("visible") },
+    { label: "Página completa", click: c("completa") },
+    { label: "Recortar y marcar…", accelerator: "Ctrl+Shift+X", registerAccelerator: false, click: c("recortar") },
+  ];
 }
 
 function menuPestana(id) {
@@ -863,6 +887,7 @@ function menuPestana(id) {
     { label: p.fijada ? "Desfijar" : "Fijar", enabled: !p.privada, click: () => fijar(p.id) },
     { label: "Duplicar", click: () => { const h = historialDe(p); nueva({ url: p.url, privada: p.privada, historial: h.entradas, indice: h.indice, posicion: i + 1 }); } },
     { label: p.silenciada ? "Activar sonido" : "Silenciar", enabled: !!p.vista, click: () => silenciar(p.id) },
+    { label: `Volumen (${Math.round((p.volumen ?? 1) * 100)} %)`, submenu: medios.itemsVolumen(p) },
     { label: "Dormir pestaña", enabled: !!p.vista && p.id !== activaId && !visibles().includes(p), click: () => dormir(p) },
     par && visibles().includes(p) && visibles().length === 2
       ? { label: "Quitar pantalla dividida", click: () => dividir() }
@@ -938,7 +963,8 @@ module.exports = {
   recargarTodas, recargarActiva, refrescarTema, dormirFondo, rendimiento,
   alCargarPrimera: (fn) => { avisoPrimera = fn; },
   esperar: (valor) => { enEspera = valor; if (!valor) mostrarVisibles(); else cambio(false); },
-  dividir, lectura, traducir, fijar, imagenEnImagen, capturar, abrirCaptura,
+  dividir, lectura, traducir, fijar, imagenEnImagen, capturar, abrirCaptura, menuCaptura,
+  accionMedio, menuVolumen,
   setArea, atajo, estado, favicons, restaurar, guardarSesionYa,
   actualizarWebRTC, bloqueado, porWebContents, esNueva,
 };

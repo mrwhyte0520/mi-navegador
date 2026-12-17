@@ -32,6 +32,7 @@
       <button id="btn-zoom" hidden title="Restablecer zoom (Ctrl+0)"></button>
       <button id="btn-lectura" class="ib peq" data-i="libro" title="Modo lectura (F9)" hidden></button>
       <button id="btn-traducir" class="ib peq" data-i="idiomas" title="Traducir al español" hidden></button>
+      <button id="btn-qr" class="ib peq" data-i="qr" title="Código QR: abrir esta página en el móvil" hidden></button>
       <button id="btn-marcador" class="ib peq" data-i="estrella" title="Añadir a favoritos (Ctrl+D)"></button>
     </div>
 
@@ -40,6 +41,14 @@
     </div>
 
     <div id="herramientas">
+      <!-- Mini reproductor: lo que suena en otra pestaña -->
+      <div id="reproductor" hidden>
+        <button id="rep-info" title="Ir a la pestaña"><img id="rep-icono" alt="" /><span id="rep-texto"><b id="rep-titulo"></b><span id="rep-artista"></span></span></button>
+        <button id="rep-ant" class="ib peq" data-i="anterior" title="Anterior"></button>
+        <button id="rep-play" class="ib peq" title="Pausa"></button>
+        <button id="rep-sig" class="ib peq" data-i="siguiente" title="Siguiente"></button>
+        <button id="rep-vol" class="ib peq" data-i="altavoz" title="Volumen de esta pestaña"></button>
+      </div>
       <button id="btn-dividir" class="ib" data-i="columnas" title="Pantalla dividida (Ctrl+Mayús+S)"></button>
       <button id="btn-escudo" class="ib" data-panel="escudo" title="Bloqueador de anuncios"><span data-i="escudoOk"></span><b class="insignia"></b></button>
       <button id="btn-vpn" class="ib" data-panel="vpn" title="VPN"><span data-i="vpn"></span><b class="punto"></b></button>
