@@ -32,6 +32,10 @@ function arrancarTor(avisar) {
       "--SocksPort", "127.0.0.1:9050",
       "--DataDirectory", datos.ruta("tor-datos"),
       "--Log", "notice stdout",
+      // Tor cambia de salida (de IP) cada 10 minutos. YouTube firma sus vídeos para una IP:
+      // si al cambiar de calidad (p. ej. al agrandar la imagen en imagen) la descarga sale por
+      // otra IP, el vídeo da error. Con 30 minutos casi no pasa.
+      "--MaxCircuitDirtiness", "1800",
       "__OwningControllerProcess", String(process.pid), // se cierra si el navegador muere
     ], { windowsHide: true });
 
